@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>접근성 키오스크 시뮬레이션</title>
+<style>
+:root{--bg:#e6e9ee;--ink:#14202c;--card:#fff;--line:#c5ccd6;--navy:#16325c;--red:#d9262c;--yel:#ffd23f;--ok:#157a3d;--z:1;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f141b;--ink:#eef2f7;--card:#1a222d;--line:#37424f;--ok:#5fd68a}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard","Noto Sans KR","Apple SD Gothic Neo",sans-serif;line-height:1.45}
+main{max-width:1020px;margin:0 auto;padding:12px;display:grid;gap:14px;grid-template-columns:1fr}
+@media(min-width:820px){main{grid-template-columns:minmax(0,430px) minmax(0,1fr);align-items:start}}
+button{font:inherit;cursor:pointer}
+button:focus-visible,[data-a]:focus-visible{outline:4px solid var(--yel);outline-offset:2px}
+.kf{outline:5px solid var(--yel)!important;outline-offset:2px;position:relative;z-index:2}
+/* kiosk body */
+.kiosk{background:linear-gradient(#9ea8b4,#c3cad3);border-radius:22px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);position:relative}
+.led{background:#0b1522;color:#7fe3ff;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:700;margin-bottom:10px;display:flex;justify-content:space-between}
+.bezel{background:#0a0f16;border-radius:14px;padding:10px;transition:margin-top .35s}
+.scr{position:relative;background:#f7f9fc;color:#111;border-radius:6px;min-height:560px;display:flex;flex-direction:column;font-size:calc(15px*var(--z));overflow:hidden}
+.scr.blocked>*{filter:grayscale(1) blur(1.5px);pointer-events:none}
+.scr.blocked::after{content:attr(data-msg);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;background:rgba(10,15,22,.82);color:#fff;font-weight:800;font-size:18px}
+.scr[data-hc=on]{background:#000;color:#ffe600}
+.scr[data-hc=on] .card,.scr[data-hc=on] .top,.scr[data-hc=on] .bar{background:#000;color:#ffe600;border-color:#ffe600}
+.sbar{display:flex;gap:6px;justify-content:flex-end;padding:6px 8px;background:#e8edf5;font-size:12px}
+.scr[data-hc=on] .sbar{background:#222}
+.chip{border:2px solid #7d8da6;background:#fff;color:#111;border-radius:16px;padding:4px 10px;font-weight:700;font-size:12px}
+.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.top{background:var(--navy);color:#fff;padding:12px 14px;font-weight:800;font-size:1.15em}
+.body{flex:1;padding:12px;display:flex;flex-direction:column;gap:10px;overflow:auto}
+.big{display:flex;align-items:center;gap:12px;width:100%;padding:18px 14px;border:3px solid var(--navy);border-radius:14px;background:#fff;color:#111;text-align:left;font-weight:800;font-size:1.15em}
+.big span{font-size:2em}
+.big.red{background:var(--red);border-color:var(--red);color:#fff}
+.tabs{display:flex;gap:6px}
+.tabs button{flex:1;padding:10px 4px;border:2px solid var(--navy);border-radius:10px;background:#fff;color:#111;font-weight:800;font-size:.95em}
+.tabs button.on{background:var(--navy);color:#fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{border:2px solid #b8c4d8;border-radius:12px;padding:10px 6px;background:#fff;color:#111;text-align:center;font-weight:700}
+.card em{display:block;font-size:2.1em;font-style:normal}
+.card small{display:block;color:#c01f26;font-weight:800;font-size:.95em}
+.bar{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px;background:#eef2f8;border-top:2px solid #b8c4d8;font-weight:800}
+.btn{border:0;border-radius:10px;padding:12px 16px;background:var(--red);color:#fff;font-weight:800;font-size:1em}
+.btn.g{background:#5b6675}
+.row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #d3dae6}
+.q{display:flex;gap:6px;align-items:center}
+.q button{width:34px;height:34px;border-radius:50%;border:2px solid var(--navy);background:#fff;color:#111;font-weight:900}
+.center{text-align:center;margin:auto}
+.hand{font-size:60px;animation:tap 1.4s infinite}
+@keyframes tap{50%{transform:translateY(-12px)}}
+.spin{width:54px;height:54px;border:6px solid #ccd;border-top-color:var(--red);border-radius:50%;animation:sp 1s linear infinite;margin:10px auto}
+@keyframes sp{to{transform:rotate(360deg)}}
+.qrbig{width:150px;height:150px;margin:8px auto;background:conic-gradient(#000 25%,#fff 0 50%,#000 0 75%,#fff 0);background-size:30px 30px;border:10px solid #fff;outline:2px solid #000}
+/* hardware */
+.hw{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:10px;background:#2a323d;border-radius:12px;padding:10px;flex-wrap:wrap}
+.slot{flex:1;min-width:80px;height:34px;border-radius:6px;background:#0c1118;color:#9fb0c6;font-size:11px;display:flex;align-items:center;justify-content:center;border:2px solid #556}
+.slot.glow{border-color:var(--yel);box-shadow:0 0 12px var(--yel);animation:gl 1s infinite}
+@keyframes gl{50%{opacity:.5}}
+.slot.print{background:#fff;color:#111}
+.kp{display:flex;gap:6px;align-items:center;background:#161c24;padding:6px 8px;border-radius:30px}
+.kp button{width:38px;height:38px;border-radius:50%;border:2px solid #fff;background:#3a4553;color:#fff;font-size:13px;font-weight:800;padding:0;position:relative}
+.kp button::after{content:"⠿";position:absolute;right:-1px;top:-6px;font-size:10px;color:var(--yel)}
+.jack{width:14px;height:14px;border-radius:50%;border:3px solid var(--yel);background:#111}
+.jack.on{background:var(--yel)}
+.sepslot{margin-top:8px;min-height:20px;text-align:center;font-size:12px;color:var(--ink);opacity:.8}
+.sepslot .kp{display:inline-flex;margin-top:6px}
+/* side */
+.side{display:grid;gap:12px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.panel h2{font-size:15px;margin:0 0 8px}
+.pill{display:inline-block;margin:2px;padding:7px 11px;border:2px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);font-size:13px;font-weight:700}
+.pill[aria-pressed=true]{background:#1f4fa3;border-color:#1f4fa3;color:#fff}
+label{display:block;font-size:13px;font-weight:700;margin-top:8px}
+input[type=range]{width:100%}
+.st{padding:8px 10px;border-radius:8px;font-size:13px;font-weight:700;margin-top:8px}
+.st.ok{background:rgba(21,122,61,.16);color:var(--ok)}.st.no{background:rgba(217,38,44,.16);color:#e04b50}
+.say{border-left:5px solid #1f4fa3;background:var(--bg);padding:8px 10px;border-radius:6px;font-size:14px;min-height:46px}
+svg.sv{width:100%;height:auto;background:var(--bg);border-radius:8px}
+.phone{width:200px;margin:8px auto 0;border:8px solid #222a33;border-radius:26px;background:#fff;color:#111;min-height:250px;padding:10px;font-size:13px}
+.phone .it{display:flex;justify-content:space-between;border-bottom:1px solid #ddd;padding:7px 0;width:100%;background:none;border-left:0;border-right:0;border-top:0;color:#111;text-align:left;font-size:inherit}
+.seg{display:flex;gap:6px;margin-bottom:10px}.seg button{flex:1;padding:10px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-weight:800}.seg button[aria-pressed=true]{background:#1f4fa3;border-color:#1f4fa3;color:#fff}
+.pill:disabled{opacity:.4;cursor:not-allowed}
+.scr.legacy{font-size:11px}.scr.legacy .card em{font-size:1.3em}.scr.legacy .btn{padding:6px 8px}.scr.legacy .tabs button{padding:5px 2px}
+.scr.blind>*{visibility:hidden}.scr.blind::before{content:"화면 가림 모드 (시각장애 체험)\A소리와 점자 키패드로만 조작하세요";white-space:pre;position:absolute;inset:0;background:#000;color:#9fb0c6;display:flex;align-items:center;justify-content:center;text-align:center;z-index:5;font-weight:700}
+#res{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}#res td,#res th{border-bottom:1px solid var(--line);padding:4px;text-align:left}
+.note{font-size:12px;opacity:.75;margin:6px 0 0}
+details.panel summary{font-weight:800;cursor:pointer}details.panel ul{margin:8px 0;padding-left:18px;font-size:14px}details.panel a{color:#1f4fa3;word-break:break-all}
+.ph{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px;background:linear-gradient(#e3eaf2,#b7c3d1);color:#111}
+.ph .bk{align-self:flex-start}.ph .pt{font-weight:800}
+.stg{position:relative;width:100%;max-width:380px;aspect-ratio:380/520}
+.stg svg{position:absolute;inset:0;width:100%;height:100%}.stg .fg{pointer-events:none;z-index:3}.stg .arm{z-index:1}
+.stg .phone{position:absolute;z-index:2;left:23.7%;top:3.85%;width:52.6%;height:76.9%;margin:0;min-height:0;overflow:auto;padding:8px;border-width:6px}
+.ptr{animation:bob 1.8s ease-in-out infinite}@keyframes bob{50%{transform:translate(-8px,-6px)}}
+.fsr{display:flex;gap:8px;align-items:center;width:100%;max-width:380px;font-weight:700;font-size:13px}.fsr label{margin:0;display:inline}
+#intro{position:fixed;inset:0;z-index:100;background:var(--bg);overflow:auto;padding:max(16px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom))}
+#intro[hidden]{display:none}#intro .in{max-width:760px;margin:0 auto}#intro h1{font-size:24px;margin:6px 0}
+.fgrid{display:grid;grid-template-columns:1fr;gap:10px;margin:12px 0}@media(min-width:620px){.fgrid{grid-template-columns:1fr 1fr}}
+.fc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}.fc h3{margin:8px 0 4px;font-size:15px}.fc p{margin:0;font-size:13px;line-height:1.5}
+.mk{height:72px;border-radius:8px;background:var(--bg);display:flex;align-items:center;justify-content:center;gap:8px;font-size:22px;font-weight:800}
+.mk .b{width:34px;height:34px;border-radius:50%;background:#3a4553;color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center;border:2px solid #fff}.mk .t{padding:6px 10px;border-radius:8px;font-size:13px}
+.warn{background:#fff3c4;color:#5c4300;border:2px solid #e0b100;border-radius:10px;padding:10px 12px;font-weight:800;font-size:14px}
+#goIntro{width:100%;margin-top:12px;padding:16px;font-size:18px}
+</style>
+</head>
+<body>
+<main>
+<details class="panel" style="grid-column:1/-1" open>
+<summary>과제 개요 · 사용 방법 · 한계 (눌러서 접기)</summary>
+<ul>
+<li><b>추진 목적</b>: 키오스크 이용 환경에서 장애인·고령자가 겪는 물리적·조작·정보 접근성 문제를 파악하고, 개선안이 실제로 이용 편의를 높이는지 시뮬레이션으로 확인합니다.</li>
+<li><b>착안사항 ①</b> 물리적 접근성: 화면 높이·각도 조절, 하단 휠체어 진입 공간 (기기 전체 이동은 안전성 문제로 제외)</li>
+<li><b>착안사항 ②</b> 정보·조작 접근성: 음성 안내(TTS)·음성 인식(STT), 다시 듣기, 점자 패드, 이어폰 단자</li>
+<li><b>벤치마킹 1 · 맥도날드</b>: QR 스캔 주문으로 스마트폰 자체의 확대·글자 크기 기능 활용 (<a href="https://www.gettyimages.com/detail/news-photo/people-ordering-fast-food-using-touchscreen-order-terminals-news-photo/2226857918">출처</a>)</li>
+<li><b>벤치마킹 2 · 서울교통공사</b>: 점자 키패드·이어폰 단자·음성 안내로 시각장애인 독립 발권, 낮은 화면·조작부 (<a href="https://www.shinailbo.co.kr/news/articleView.html?idxno=2175324">출처</a>)</li>
+<li><b>사용 방법</b>: 키오스크 위의 <b>기존/개선</b> 버튼으로 전환해 비교하고, 오른쪽 설정에서 이용자 유형·화면 높이·음성 안내 등을 조절해 보세요.</li>
+<li><b>한계</b>: 개념 검증용 시뮬레이션이며 실제 사용자 평가가 아닙니다. 손이 닿는 높이(서 있을 때 100~165cm, 휠체어 80~125cm)는 임의 가정값이므로 관련 법령·지침의 실제 기준으로 교체해야 합니다.</li>
+</ul>
+</details>
+<section>
+  <div class="seg" role="group" aria-label="키오스크 비교"><button data-m="old" aria-pressed="false">기존 키오스크</button><button data-m="imp" aria-pressed="true">개선 키오스크</button></div>
+  <div class="kiosk" id="kiosk">
+    <div class="led"><span>무인 주문·발권기</span><span id="clock"></span></div>
+    <div class="bezel" id="bezel"><div class="scr" id="scr" data-hc="off"></div></div>
+    <div class="hw">
+      <div class="slot" id="cardSlot">카드 투입구</div>
+      <div class="slot" id="prn">영수증</div>
+      <div class="jack" id="jack" title="이어폰 단자"></div>
+      <div class="kp" id="kp">
+        <button data-k="prev" aria-label="이전 항목">◀</button>
+        <button data-k="ok" aria-label="선택">●</button>
+        <button data-k="next" aria-label="다음 항목">▶</button>
+        <button data-k="replay" aria-label="다시 듣기">↺</button>
+        <button data-k="mic" aria-label="음성 인식">🎤</button>
+      </div>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:10px"><b style="font-size:13px">🎤 음성 명령 시연 (마이크가 안 될 때)</b><div id="vq" style="margin-top:6px"></div></div>
+</section>
+
+<aside class="side">
+  <div class="panel">
+    <h2>키오스크 옆모습 (<span id="svname"></span>)</h2>
+    <div class="seg" role="group" aria-label="옆모습 비교"><button data-m="old" aria-pressed="false">기존 키오스크</button><button data-m="imp" aria-pressed="true">개선 키오스크</button></div>
+    <svg class="sv" id="sv" viewBox="0 0 280 210" role="img" aria-label="키오스크와 이용자 옆모습"></svg>
+    <div class="st" id="status"></div>
+  </div>
+  <div class="panel">
+    <h2>접근성 설정</h2>
+    <button class="pill" id="bStand" aria-pressed="true">서 있는 이용자</button>
+    <button class="pill" id="bWheel" aria-pressed="false">휠체어 이용자</button>
+    <label for="hgt">화면 높이 <span id="hv"></span>cm</label>
+    <input type="range" id="hgt" min="70" max="160" value="130">
+    <button class="pill" id="bGap" aria-pressed="true">하단 진입 공간 (기본 장착)</button>
+    <br>
+    <button class="pill" id="bTTS" aria-pressed="true">음성 안내</button>
+    <button class="pill" id="bHelp">ℹ 사용 안내 다시 보기</button>
+    
+    <label for="vol">음량</label><input type="range" id="vol" min="0" max="1" step=".1" value=".8">
+    <div class="say" id="say" aria-live="polite" style="margin-top:8px">화면을 터치하거나 점자 키패드(◀ ● ▶)로 조작하세요.</div>
+  </div>
+</aside>
+</main>
+
+<div id="intro" role="dialog" aria-modal="true" aria-labelledby="it"><div class="in">
+<h1 id="it">접근성 키오스크 시뮬레이션</h1>
+<p class="sub" style="margin:0 0 10px">장애인·고령자가 키오스크를 쓸 때 겪는 불편과, 개선안이 어떻게 해결하는지 직접 눌러 보며 체험하는 앱입니다.</p>
+<div class="warn">🔊 음성 안내가 나옵니다. 휴대폰 소리를 켜고 무음 모드를 해제해 주세요.</div>
+<div class="fgrid">
+<div class="fc"><div class="mk"><span class="t" style="background:#6b7480;color:#fff">🔒 기존</span>→<span class="t" style="background:#1f4fa3;color:#fff">↕ 개선</span></div><h3>기존 / 개선 키오스크 비교</h3><p>키오스크 위와 옆모습 카드의 버튼으로 전환합니다. 기존은 높이 고정, 하단 막힘, 음성·키패드 없음입니다.</p></div>
+<div class="fc"><div class="mk">🧍 ↔ ♿</div><h3>이용자와 화면 높이</h3><p>설정에서 서 있는 이용자/휠체어 이용자를 고르고 슬라이더로 높이를 조절하세요. 손이 닿지 않으면 화면이 어두워지고, 옆모습 그림에서 이유를 볼 수 있어요.</p></div>
+<div class="fc"><div class="mk">🔊 <span class="t" style="background:var(--card)">🎤 "승차권"</span></div><h3>음성 안내와 음성 명령</h3><p>항목을 고를 때마다 읽어 줍니다. 🎤 또는 "음성 명령 시연" 버튼으로 승차권·QR·주문·결제·직원을 말해 보세요.</p></div>
+<div class="fc"><div class="mk"><span class="b">◀</span><span class="b">●</span><span class="b">▶</span><span class="b">↺</span></div><h3>점자 키패드</h3><p>◀ ▶로 항목을 옮기고 ●로 선택, ↺로 다시 듣습니다. 화면을 보지 않아도 조작하는 방식이에요.</p></div>
+<div class="fc"><div class="mk"><span class="t" style="background:#fff;color:#111;font-size:22px">가</span><span class="t" style="background:#000;color:#ffe600;font-size:22px">가</span></div><h3>큰 글씨 · 고대비</h3><p>키오스크 화면 위쪽 버튼으로 켜고 끕니다. 저시력·고령자를 위한 기능이에요.</p></div>
+<div class="fc"><div class="mk">▦ → 📱</div><h3>내 스마트폰으로 주문 (QR)</h3><p>"내 스마트폰으로 주문" → 스캔을 누르면 손에 든 휴대폰 화면에서 주문·결제합니다. 뒤로가기로 키오스크에 돌아와요.</p></div>
+</div>
+<div class="panel"><b>이렇게 해 보세요</b><ol style="margin:6px 0 0;padding-left:20px;font-size:14px"><li>개선 키오스크에서 음식 주문이나 승차권 발권을 끝까지 해 봅니다.</li><li>휠체어 이용자로 바꾸고 화면 높이를 움직여 봅니다.</li><li>기존 키오스크로 전환해 같은 상황이 어떻게 막히는지 비교합니다.</li></ol></div>
+<button class="btn" id="goIntro">시작하기</button>
+</div></div>
+<script>
+const $=s=>document.querySelector(s);
+const S={step:'idle',svc:'',tab:0,cart:{},fi:-1,stand:true,wheel:false,gap:true,sep:false,tts:true,ear:false,vol:.8,big:false,hc:false,last:'',no:0};
+const M={
+ order:{name:'음식 주문',tabs:{'커피':[['☕','아메리카노',3000],['🥛','카페라떼',3500],['🍫','카페모카',4000],['🧊','아이스티',3200]],'디저트':[['🥐','크루아상',3800],['🍰','치즈케이크',5500],['🍪','쿠키',2500],['🥪','샌드위치',5200]],'음료':[['🍓','딸기 주스',4500],['🍊','오렌지 주스',4300],['🍋','레모네이드',4000],['🧋','밀크티',4800]]}},
+ ticket:{name:'승차권 발권',tabs:{'일반':[['🚇','서울역→강남',1550],['🚇','서울역→잠실',1650],['🚇','서울역→홍대입구',1450],['🚇','서울역→김포공항',1950]],'청소년·어린이':[['🧒','서울역→강남',720],['🧒','서울역→잠실',820],['🧒','서울역→홍대입구',720],['🧒','서울역→김포공항',970]]}}
+};
+const won=n=>n.toLocaleString('ko-KR')+'원';
+const tot=()=>Object.values(S.cart).reduce((a,c)=>a+c.p*c.q,0);
+const cnt=()=>Object.values(S.cart).reduce((a,c)=>a+c.q,0);
+function say(t){
+  S.last=t;$('#say').textContent=t;
+  if(S.tts&&S.imp&&S.vol>0&&'speechSynthesis' in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.volume=S.vol;u.rate=S.ear?1.15:1;speechSynthesis.speak(u)}
+}
+function chips(){if(!S.imp)return '<div class="sbar">&nbsp;</div>';return '<div class="sbar"><span style="margin-right:auto;align-self:center;font-weight:700;line-height:1.2">* 음성 안내 지원 중<br>휴대폰 소리를 켜 주세요</span><button class="chip '+(S.big?'on':'')+'" data-a="big">큰 글씨</button><button class="chip '+(S.hc?'on':'')+'" data-a="hc">고대비</button></div>'}
+function scene(){
+  const sk='#e8b48a',ln='#c98e63';
+  return '<div class="ph"><button class="btn g bk" data-a="qr">← 뒤로가기</button><div class="pt">내 스마트폰으로 주문 중</div><div class="stg">'
+  +'<svg class="arm" viewBox="0 0 380 520" aria-hidden="true"><path d="M128 520 L146 440 Q190 424 238 440 L256 520Z" fill="'+sk+'"/><ellipse cx="190" cy="425" rx="92" ry="44" fill="'+sk+'"/><rect x="110" y="488" width="164" height="32" fill="#3b6fd1"/><rect x="146" y="452" width="92" height="16" rx="5" fill="#1d232b"/><rect x="176" y="449" width="30" height="22" rx="5" fill="#2d3640"/></svg>'
+  +'<div class="phone" id="phone"></div>'
+  +'<svg class="fg" viewBox="0 0 380 520" aria-hidden="true"><g fill="'+sk+'" stroke="'+ln+'" stroke-width="2"><rect x="276" y="110" width="30" height="40" rx="15"/><rect x="276" y="158" width="30" height="40" rx="15"/><rect x="276" y="206" width="30" height="40" rx="15"/><rect x="276" y="254" width="30" height="38" rx="15"/><rect x="74" y="296" width="36" height="92" rx="18" transform="rotate(-12 92 342)"/></g>'
+  +'<g class="ptr" fill="'+sk+'" stroke="'+ln+'" stroke-width="2"><path d="M310 520 L380 520 L380 420 Q350 400 322 420Z"/><rect x="300" y="486" width="80" height="34" fill="#3b6fd1" stroke="none"/><ellipse cx="334" cy="404" rx="36" ry="28"/><ellipse cx="318" cy="385" rx="14" ry="12"/><rect x="232" y="394" width="86" height="20" rx="10" transform="rotate(-12 275 404)"/></g></svg>'
+  +'</div><div class="fsr"><label for="fs">글자 크기</label><input type="range" id="fs" min="12" max="24" value="'+(S.fs||13)+'"></div></div>';
+}
+function view(){
+  const m=M[S.svc],tabs=m?Object.keys(m.tabs):[];
+  switch(S.step){
+  case 'idle':return {say:'화면을 터치하거나 확인 버튼을 눌러 시작하세요.',h:chips()+'<div class="body center"><div class="hand">👆</div><h2>화면을 터치해 주세요</h2><button class="btn" data-a="start">시작하기</button></div>'};
+  case 'svc':return {say:'원하시는 서비스를 선택하세요. 음식 주문, 승차권 발권, 스마트폰으로 주문, 직원 호출이 있습니다.',h:chips()+'<div class="top">무엇을 도와드릴까요?</div><div class="body"><button class="big" data-a="svc:order"><span>🍴</span>음식 주문</button><button class="big" data-a="svc:ticket"><span>🎫</span>승차권 발권</button><button class="big" data-a="qr"><span>📱</span>내 스마트폰으로 주문</button><button class="big red" data-a="call"><span>🔔</span>직원 호출</button></div>'};
+  case 'menu':{const it=m.tabs[tabs[S.tab]];
+    return {say:m.name+'. '+tabs[S.tab]+' 메뉴입니다. 담은 수량 '+cnt()+'개, 합계 '+won(tot())+'.',
+    h:chips()+'<div class="top">'+m.name+'</div><div class="body"><div class="tabs">'+tabs.map((t,i)=>'<button class="'+(i==S.tab?'on':'')+'" data-a="tab:'+i+'">'+t+'</button>').join('')+'</div><div class="grid">'+it.map((x,i)=>'<button class="card" data-a="add:'+i+'"><em>'+x[0]+'</em>'+x[1]+'<small>'+won(x[2])+'</small></button>').join('')+'</div></div><div class="bar"><span>'+cnt()+'개 · '+won(tot())+'</span><span><button class="btn g" data-a="home">처음</button> <button class="btn" data-a="cart">주문 확인</button></span></div>'}}
+  case 'cart':return {say:'주문 내역을 확인하세요. 합계 '+won(tot())+'입니다.',h:chips()+'<div class="top">주문 내역</div><div class="body">'+(cnt()?Object.entries(S.cart).map(([k,c])=>'<div class="row"><span>'+c.e+' '+c.n+'<br><small>'+won(c.p)+'</small></span><span class="q"><button data-a="m:'+k+'" aria-label="빼기">−</button><b>'+c.q+'</b><button data-a="p:'+k+'" aria-label="더하기">+</button></span></div>').join(''):'<p class="center">담은 항목이 없습니다.</p>')+'</div><div class="bar"><span>합계 '+won(tot())+'</span><span><button class="btn g" data-a="back">더 담기</button> '+(cnt()?'<button class="btn" data-a="pay">결제하기</button>':'')+'</span></div>'};
+  case 'pay':return {say:'카드를 투입구에 넣어 주세요. 시연에서는 카드 넣기 버튼을 누르세요.',h:chips()+'<div class="top">결제</div><div class="body center"><h2>'+won(tot())+'</h2><p>아래 카드 투입구에 카드를 넣어 주세요</p><div style="font-size:56px">💳</div><button class="btn" data-a="card">카드 넣기 (시연)</button><button class="btn g" data-a="cart">뒤로</button></div>'};
+  case 'wait':return {say:'결제 중입니다. 카드를 빼지 마세요.',h:chips()+'<div class="top">결제 중</div><div class="body center"><div class="spin"></div><p>카드를 빼지 마세요</p></div>'};
+  case 'qr':return {say:'스마트폰 카메라로 QR 코드를 스캔하세요. 스캔 버튼으로 시연할 수 있습니다.',h:chips()+'<div class="top">스마트폰으로 주문</div><div class="body center"><p>화면을 만지지 않고<br>내 스마트폰으로 주문하세요</p><div class="qrbig" aria-label="QR 코드"></div><button class="btn" data-a="scan">내 스마트폰으로 스캔</button><button class="btn g" data-a="home">처음으로</button></div>'};
+  case 'phone':return {say:'스마트폰에서 주문을 진행해 주세요. 뒤로가기를 누르면 키오스크 화면으로 돌아갑니다.',h:scene()};
+  case 'done':return {say:'결제가 완료되었습니다. 주문번호는 '+S.no+'번입니다. 영수증이 출력됩니다.',h:chips()+'<div class="top">결제 완료</div><div class="body center"><div style="font-size:56px">✅</div><h2>주문번호 '+S.no+'</h2><p>영수증을 받아가세요</p><button class="btn" data-a="home">처음으로</button></div>'};
+  }
+}
+function render(speak=true){
+  const v=view(),sc=$('#scr');sc.innerHTML=v.h;S.fi=-1;
+  $('#cardSlot').classList.toggle('glow',S.step=='pay');
+  if(S.step=='done'){$('#prn').classList.add('print');$('#prn').textContent='🧾 출력됨';setTimeout(()=>{$('#prn').classList.remove('print');$('#prn').textContent='영수증'},4000)}
+  if(speak)say(v.say);
+}
+function list(){return [...$('#scr').querySelectorAll('[data-a]')]}
+function hi(d){
+  const l=list();if(!l.length)return;
+  l.forEach(x=>x.classList.remove('kf'));
+  S.fi=(S.fi+d+l.length)%l.length;const e=l[S.fi];e.classList.add('kf');e.scrollIntoView({block:'nearest'});
+  say(e.textContent.replace(/[^\w가-힣\s·→,.\-+−]/g,'').trim()+'. '+(S.fi+1)+'번, 총 '+l.length+'개');
+}
+function act(a){
+  const [k,v]=a.split(':');
+  if(k=='start')S.step='svc';
+  else if(k=='svc'){S.svc=v;S.tab=0;S.cart={};S.step='menu'}
+  else if(k=='tab')S.tab=+v;
+  else if(k=='add'){const tabs=M[S.svc].tabs,it=tabs[Object.keys(tabs)[S.tab]][+v],key=it[1]+'|'+it[2];
+    const c=S.cart[key]||(S.cart[key]={e:it[0],n:it[1],p:it[2],q:0});c.q++;render(false);say(it[1]+' 담았습니다. 합계 '+won(tot()));return}
+  else if(k=='p'){S.cart[v].q++}
+  else if(k=='m'){if(--S.cart[v].q<=0)delete S.cart[v]}
+  else if(k=='cart')S.step='cart';
+  else if(k=='back')S.step='menu';
+  else if(k=='pay')S.step='pay';
+  else if(k=='card')return pay();
+  else if(k=='home'){S.step='svc';S.cart={}}
+  else if(k=='qr')S.step='qr';
+  else if(k=='scan')return scan();
+  else if(k=='call'){render(false);say('직원을 호출했습니다. 잠시만 기다려 주세요.');return}
+  else if(k=='big'){S.big=!S.big;document.documentElement.style.setProperty('--z',S.big?1.3:1)}
+  else if(k=='hc'){S.hc=!S.hc;$('#scr').dataset.hc=S.hc?'on':'off'}
+  render(k!='big'&&k!='hc');
+  if(k=='big'||k=='hc')say((k=='big'?'큰 글씨':'고대비')+(S[k]?' 켜짐':' 꺼짐'));
+}
+function pay(){S.step='wait';render();setTimeout(()=>{finish()},1800)}
+function finish(paid){paid=paid||Object.values(S.cart).map(c=>c.n);S.no=100+Math.floor(Math.random()*800);S.step='done';S.cart={};render()}
+$('#scr').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b){S.taps++;act(b.dataset.a)}});
+$('#scr').addEventListener('keydown',e=>{if(e.key=='ArrowRight'||e.key=='ArrowDown'){e.preventDefault();hi(1)}if(e.key=='ArrowLeft'||e.key=='ArrowUp'){e.preventDefault();hi(-1)}});
+/* keypad */
+function kp(e){
+  const k=e.target.closest('button')?.dataset.k;if(!k)return;S.keys++;if(!S.imp){say('기존 키오스크에는 점자 키패드와 음성 안내가 없습니다.');return}
+  if(k=='next')hi(1);else if(k=='prev')hi(-1);
+  else if(k=='ok'){const l=list();if(S.fi>=0&&l[S.fi])act(l[S.fi].dataset.a);else hi(1)}
+  else if(k=='replay')say(S.last||view().say);
+  else if(k=='mic')listen();
+}
+$('#kp').addEventListener('click',kp);
+function listen(){
+  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!R){say('이 브라우저는 음성 인식을 지원하지 않습니다. 아래 음성 명령 시연 버튼을 눌러 주세요.');return}
+  let got=false;const r=new R();r.lang='ko-KR';say('말씀해 주세요.');
+  r.onresult=e=>{got=true;voice(e.results[0][0].transcript)};
+  r.onerror=e=>{got=true;say(/not-allowed|service-not-allowed/.test(e.error)?'마이크 사용이 허용되지 않았습니다. 브라우저 마이크 권한을 허용하거나 아래 음성 명령 시연 버튼을 사용하세요.':e.error=='no-speech'?'소리가 들리지 않았습니다. 마이크에 가까이 말씀해 주세요.':'음성 인식에 실패했습니다. 아래 음성 명령 시연 버튼을 사용하세요.')};
+  r.onend=()=>{if(!got)say('소리가 들리지 않았습니다. 다시 시도해 주세요.')};
+  setTimeout(()=>{try{r.start()}catch(e){say('음성 인식을 시작하지 못했습니다. 아래 음성 명령 시연 버튼을 사용하세요.')}},1500);
+}
+function voice(t){
+  say('인식 결과: '+t);
+  setTimeout(()=>{
+    if(/승차권|지하철|표/.test(t)){S.step='menu';act('svc:ticket')}
+    else if(/QR|큐알|스마트폰/.test(t))act('qr');
+    else if(/주문|음식|커피/.test(t))act('svc:order');
+    else if(/결제/.test(t)&&cnt())act('pay');
+    else if(/직원|도움/.test(t))act('call');
+    else if(/처음/.test(t))act('home');
+    else say('이해하지 못했습니다. 승차권, QR, 주문, 결제, 직원 중에서 말씀해 주세요.');
+  },1000);
+}
+addEventListener('keydown',e=>{if(e.target.tagName=='INPUT')return;if(e.key=='r'||e.key=='R')say(S.last)});
+/* phone */
+const P={cart:{}};
+function scan(){S.step='phone';render(false);say('스캔했습니다. 스마트폰 화면에서 주문하세요. 글자 크기는 내 스마트폰 설정을 그대로 씁니다.');P.cart={};phone()}
+function phone(){
+  const fs=$('#fs').value,items=Object.values(M.order.tabs).flat().slice(0,4);
+  const n=Object.values(P.cart).reduce((a,b)=>a+b,0),t=Object.entries(P.cart).reduce((a,[k,q])=>a+items.find(i=>i[1]==k)[2]*q,0);
+  $('#phone').style.fontSize=fs+'px';
+  $('#phone').innerHTML='<b>주문 메뉴</b>'+items.map(i=>'<button class="it" data-p="'+i[1]+'"><span>'+i[0]+' '+i[1]+(P.cart[i[1]]?' ×'+P.cart[i[1]]:'')+'</span><span>'+i[2].toLocaleString()+'</span></button>').join('')+'<button class="btn" style="width:100%;margin-top:8px;font-size:inherit" data-pp="1">'+(n?'결제하기 '+t.toLocaleString()+'원':'메뉴를 선택하세요')+'</button>';
+}
+$('#scr').addEventListener('click',e=>{
+  const b=e.target.closest('[data-p]'),pp=e.target.closest('[data-pp]');
+  if(b){P.cart[b.dataset.p]=(P.cart[b.dataset.p]||0)+1;phone()}
+  else if(pp&&Object.keys(P.cart).length){$('#phone').innerHTML='<p style="text-align:center;margin-top:80px"><b>✔ 결제 완료</b></p>';finish(Object.keys(P.cart))}
+});
+$('#scr').addEventListener('input',e=>{if(e.target.id=='fs'){S.fs=e.target.value;phone()}});
+/* physical simulation */
+function phys(){
+  const h=+$('#hgt').value;$('#hv').textContent=h;
+  $('#bezel').style.marginTop=((160-h)*1.1)+'px';
+  const lo=S.wheel?80:100,hi_=S.wheel?125:165,tooHigh=h>hi_,tooLow=h<lo,noGap=S.wheel&&!S.gap;
+  const blocked=tooHigh||noGap,sc=$('#scr'),st=$('#status');
+  sc.classList.toggle('blocked',blocked);sc.classList.toggle('legacy',!S.imp);sc.classList.toggle('blind',S.blind);
+  sc.dataset.msg=tooHigh?'화면이 너무 높아 손이 닿지 않습니다':'하단 공간이 없어 화면에 가까이 갈 수 없습니다';
+  if(!blocked&&!tooLow){st.className='st ok';st.textContent='✔ 화면 높이 '+h+'cm: 편하게 터치할 수 있어요.'}
+  else{st.className='st no';st.textContent=tooHigh?'✖ 손이 닿는 높이('+hi_+'cm)보다 높아요. 높이를 낮추세요.':noGap?'✖ 기존 키오스크는 하단이 막혀 있어 휠체어가 화면에 가까이 갈 수 없어요.':'✖ 화면이 너무 낮아 허리를 많이 숙여야 해요.'}
+  // side view
+  const y=c=>200-c*1.05,px=S.wheel?(S.gap?118:92):92,hh=S.wheel?115:160;
+  const per=S.wheel
+   ?'<circle cx="'+px+'" cy="'+y(112)+'" r="10" fill="#e8b48a"/><rect x="'+(px-10)+'" y="'+y(100)+'" width="20" height="34" rx="8" fill="#3b6fd1"/><rect x="'+(px-12)+'" y="'+y(66)+'" width="34" height="9" rx="4" fill="#2b3a55"/><circle cx="'+(px-4)+'" cy="'+y(28)+'" r="22" fill="none" stroke="#888" stroke-width="4"/>'
+   :'<circle cx="'+px+'" cy="'+y(162)+'" r="10" fill="#e8b48a"/><rect x="'+(px-11)+'" y="'+y(150)+'" width="22" height="62" rx="9" fill="#3b6fd1"/><rect x="'+(px-9)+'" y="'+y(88)+'" width="8" height="88" rx="3" fill="#2b3a55"/><rect x="'+(px+1)+'" y="'+y(88)+'" width="8" height="88" rx="3" fill="#2b3a55"/>';
+  $('#sv').innerHTML='<rect x="0" y="200" width="280" height="10" fill="#8a94a1"/><rect x="190" y="'+y(182)+'" width="22" height="'+(182*1.05)+'" fill="#9ea8b4"/><rect x="180" y="'+(y(h)-4)+'" width="12" height="8" fill="#9ea8b4"/>'
+   +(!S.imp?'<rect x="150" y="'+y(40)+'" width="62" height="'+(40*1.05)+'" fill="#6b7480"/><text x="156" y="'+y(18)+'" font-size="9" fill="#fff">막힌 하부</text>':'<rect x="150" y="'+y(40)+'" width="62" height="'+(40*1.05)+'" fill="none" stroke="#157a3d" stroke-dasharray="3 3"/><text x="152" y="'+y(18)+'" font-size="9" fill="#157a3d">하단 진입 공간 (기본)</text>')
+   +'<text x="8" y="14" font-size="11" font-weight="800" fill="currentColor">'+(S.imp?'(개선 후 키오스크) 높이·각도 조절 가능':'(기존 키오스크) 위치·높이 고정')+'</text>'
+   +(S.imp?'<rect x="165" y="9" width="20" height="141" rx="4" fill="none" stroke="#1f4fa3" stroke-dasharray="3 3"/><text x="140" y="'+(y(h)+6)+'" font-size="18" fill="#1f4fa3">↕</text><text x="112" y="'+(y(h)+20)+'" font-size="9" fill="#1f4fa3">이동 가능</text>':'<text x="144" y="'+(y(h)+5)+'" font-size="14">🔒</text><text x="112" y="'+(y(h)+20)+'" font-size="9" fill="#c01f26">고정형</text><circle cx="201" cy="'+y(20)+'" r="3" fill="#555"/><circle cx="201" cy="'+y(60)+'" r="3" fill="#555"/>')
+   +'<g transform="rotate('+(S.imp&&S.wheel?-10:0)+' 175 '+y(h)+')"><rect x="168" y="'+y(h+22)+'" width="14" height="'+(44*1.05)+'" rx="3" fill="#0a0f16"/><rect x="171" y="'+y(h+18)+'" width="8" height="'+(36*1.05)+'" fill="'+(blocked?'#d9262c':'#7fe3ff')+'"/></g>'
+   +per+'<line x1="20" x2="260" y1="'+y(hi_)+'" y2="'+y(hi_)+'" stroke="#157a3d" stroke-dasharray="5 4"/><text x="24" y="'+(y(hi_)-4)+'" font-size="10" fill="#157a3d">손이 닿는 높이 '+hi_+'cm</text>';
+  $('#svname').textContent=S.imp?'개선 후 키오스크':'기존 키오스크';$('#jack').classList.toggle('on',S.ear);
+  [['#bStand',S.stand],['#bWheel',S.wheel],['#bGap',S.gap],['#bTTS',S.tts]].forEach(([s,v])=>$(s).setAttribute('aria-pressed',v));
+}
+$('#bStand').onclick=()=>{S.stand=true;S.wheel=false;phys();say('서 있는 이용자 모드입니다.')};
+$('#bWheel').onclick=()=>{S.stand=false;S.wheel=true;if(+$('#hgt').value>125)$('#hgt').value=115;phys();say('휠체어 이용자 모드입니다.')};
+$('#bGap').onclick=()=>say('하단 진입 공간은 개선 키오스크에 기본으로 장착되어 있습니다.');
+$('#bTTS').onclick=()=>{S.tts=!S.tts;if(!S.tts)speechSynthesis.cancel();phys()};
+$('#hgt').oninput=phys;$('#vol').oninput=e=>{S.vol=+e.target.value};
+setInterval(()=>{$('#clock').textContent=new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})},1000);
+S.imp=true;S.blind=false;S.task=null;S.taps=0;S.keys=0;
+function setImp(v){
+  S.imp=v;
+  if(!v){S._s=S.sep;S.gap=false;S.sep=false;$('#hgt').value=150;$('#hgt').disabled=true}else{S.gap=true;S.sep=!!S._s;$('#hgt').disabled=false}
+  ['bGap','bTTS'].forEach(id=>$('#'+id).disabled=!v);
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.m=='imp')==v));
+  phys();render(false);
+  say(v?'개선 키오스크입니다. 모든 접근성 기능이 켜져 있습니다.':'기존 키오스크입니다. 높이가 고정되고 음성 안내와 점자 키패드가 없습니다.');
+}
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>setImp(b.dataset.m=='imp'));
+$('#vq').innerHTML=['승차권 발권','QR 주문','음식 주문','결제','직원 호출','처음으로'].map(t=>'<button class="pill" data-v="'+t+'">"'+t+'"</button>').join('');
+$('#vq').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;if(!S.imp){say('기존 키오스크에는 음성 인식이 없습니다.');return}S.keys++;voice(b.dataset.v)};
+$('#goIntro').onclick=()=>{$('#intro').hidden=true;document.body.style.overflow='';say('시작합니다. 화면을 터치하거나 점자 키패드로 조작하세요.')};
+$('#bHelp').onclick=()=>{$('#intro').hidden=false;$('#intro').scrollTop=0;document.body.style.overflow='hidden'};
+document.body.style.overflow='hidden';$('#goIntro').focus();
+render(false);phys();
+</script>
+</body>
+</html>
